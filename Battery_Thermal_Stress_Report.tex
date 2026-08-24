@@ -1,0 +1,166 @@
+\documentclass[11pt]{article}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{array}
+
+\definecolor{headblue}{RGB}{31,78,121}
+\definecolor{graytext}{RGB}{85,85,85}
+
+\titleformat{\section}{\large\bfseries\color{headblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{headblue}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.7em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.5em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{graytext} Battery Thermal-Stress Analysis}
+\fancyhead[R]{\small\color{graytext} \thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\setlist[itemize]{leftmargin=1.4em, itemsep=2pt, topsep=3pt}
+
+\newcommand{\fig}[3]{%
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=#2\textwidth]{figs/#1}
+\caption{#3}
+\end{figure}
+}
+
+\title{\vspace{-1.5cm}\textbf{\color{headblue}Thermal-Stress Analysis of a Cylindrical Li-Ion Battery Cell}\\[4pt]
+\large\normalfont\itshape\color{graytext} Coupled Electrochemistry $\rightarrow$ Heat Generation $\rightarrow$ Thermal Expansion $\rightarrow$ Structural Stress \\ (2D Axisymmetric COMSOL Model)}
+\author{}
+\date{\normalsize\color{graytext}\today}
+
+\begin{document}
+\maketitle
+\vspace{-1.2cm}
+
+\section{Objective}
+This report presents a coupled electro-thermo-structural analysis of a cylindrical lithium-ion battery cell. The goal was to quantify mechanical stress arising from thermal expansion driven by electrochemical heat generation during a cycling load profile, and to identify which component of the cell (can, mandrel, or active battery material) carries the highest thermal stress.
+
+\section{Model Overview}
+A 2D axisymmetric model was built in COMSOL Multiphysics 6.3, consisting of three domains:
+\begin{itemize}
+\item \textbf{Battery Can} --- Steel AISI 4340 (outer shell)
+\item \textbf{Active Battery Material} --- the homogenized jelly roll
+\item \textbf{Mandrel} --- central support core
+\end{itemize}
+The model couples a Lumped Battery interface (electrochemistry) to Heat Transfer in Solids via an Electrochemical Heating multiphysics node, and further couples the resulting temperature field to a Solid Mechanics interface via a Thermal Expansion node, solved together as a single Time Dependent study.
+
+\section{Methodology}
+
+\subsection{Physics Added}
+\begin{itemize}
+\item Solid Mechanics interface, applied to all three domains.
+\item Thermal Expansion multiphysics coupling, linking Heat Transfer in Solids and Solid Mechanics, with the strain reference temperature set to the model's initial-temperature parameter (\texttt{T\_init}).
+\item Coefficient of thermal expansion ($\alpha$) set per material and referenced via ``From material'' in the Thermal Expansion node.
+\end{itemize}
+
+\subsection{Material Properties Used}
+\begin{itemize}
+\item \textbf{Battery Can (AISI 4340 steel):} $E \approx 205$~GPa, $\nu \approx 0.28$, $\rho = 7850$~kg/m$^3$, $\alpha = 12.3\times10^{-6}$~1/K.
+\item \textbf{Active Battery Material:} isotropic homogenized approximation, $E \approx 400$--$515$~MPa, $\nu \approx 0.4$, $\rho \approx 2000$~kg/m$^3$. Real jelly rolls are anisotropic (stiffer hoop/axial than radial); this isotropic simplification is a first-pass approximation.
+\item \textbf{Mandrel:} polypropylene, $E = 1.6$~GPa, $\nu = 0.43$, $\rho = 910$~kg/m$^3$, $\alpha = 120\times10^{-6}$~1/K, $C_p \approx 1800$~J/(kg$\cdot$K).
+\end{itemize}
+
+\subsection{Boundary Conditions}
+The axisymmetric axis ($r=0$) is handled automatically by COMSOL for Solid Mechanics. To eliminate the remaining rigid-body translation along $z$, a boundary condition was required. Two approaches were evaluated:
+\begin{itemize}
+\item A \textbf{Fixed Constraint at a single point} (bottom-axis corner) --- this produced a stress singularity at that point, with peak stress increasing without bound under mesh refinement (see Section~\ref{sec:singularity}).
+\item A \textbf{Roller condition} applied along the entire bottom boundary ($z=0$), constraining only the normal ($z$) displacement while leaving radial expansion free --- adopted as the final boundary condition, since it is a more physically realistic representation of the cell resting on a surface.
+\end{itemize}
+The three domains are joined via a Form Union, so displacement is continuous (perfectly bonded) across all internal material interfaces --- a standard simplifying assumption for a first-pass analysis.
+
+\subsection{Mesh}
+A shared mesh was used for both the thermal and structural physics, with quadratic serendipity displacement shape functions (recommended for accurate stress computation). Local refinement was applied to the top and bottom edges to test convergence of the elevated stress observed there.
+
+\section{Electrochemical and Thermal Loading}
+The cell was cycled under a repeating charge/discharge current profile at $\pm9.4$~A between voltage limits of 3.45~V and 4.25~V, producing a state-of-charge (SOC) swing between roughly 0.2 and 0.83 across each cycle.
+
+\fig{fig_cell_potential_load}{0.85}{Cell potential and applied current (load) profile over the simulated cycles.}
+\fig{fig_soc_current}{0.85}{Cell state of charge and current over the same cycling profile.}
+
+This electrochemical load drives Ohmic and reaction heat generation, producing a bulk temperature rise of up to $\Delta T \approx 24$~K above the initial temperature, peaking near $t \approx 1200$~s and decaying as the load profile ends.
+
+\fig{fig_temp_change}{0.85}{Mean, maximum, and minimum temperature rise ($\Delta T$) across the cell over time.}
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figs/fig_temp_surface.png}
+\caption*{(a) 2D axisymmetric temperature field, $t=2100$~s.}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figs/fig_temp_volume_3d.png}
+\caption*{(b) Revolved 3D temperature field, $t=2100$~s.}
+\end{minipage}
+\caption{Spatial temperature distribution near the end of the simulated cycling profile. Temperature is highest near the axis (mandrel/jelly-roll core) and decreases outward toward the can, consistent with internal heat generation and outward conduction.}
+\end{figure}
+
+\section{Singularity Diagnosis}
+\label{sec:singularity}
+Both the original bottom point constraint and the multi-material corner where the can, jelly roll, and mandrel meet produced very high, mesh-dependent stress values that did not converge under refinement --- a hallmark of a stress singularity rather than a genuine structural result. This is a well-known and expected outcome of idealized point supports and sharp bonded dissimilar-material corners in finite element models, not a modeling error.
+
+To obtain physically meaningful results, peak stress was instead evaluated at clean interior points (mid-height, away from all edges and material-junction corners) using Cut Point datasets, rather than reading the domain-wide surface maximum.
+
+\section{Structural Results}
+
+\subsection{Spatial Stress Distribution}
+\fig{fig_surface_stress}{0.75}{Von Mises stress distribution at $t=1200$~s (peak time), logarithmic color scale. Stress increases outward from the mandrel (low) through the jelly roll to the can (highest), consistent with the can carrying the combined outward expansion of the inner components.}
+
+\fig{fig_vonmises_surface_end}{0.75}{Von Mises stress distribution near the end of the cycling profile ($t=2100$~s), logarithmic color scale, showing the same outward-increasing pattern at lower overall magnitude as the cell cools.}
+
+\subsection{Stress vs. Time by Component}
+\fig{fig_stress_vs_time_v2}{0.85}{Von Mises stress vs. time at clean mid-height evaluation points in each component (log scale): mandrel (green), jelly roll (blue), and can (red). All three components peak around $t \approx 1200$~s, tracking the electrochemical heat generation and temperature profile, then decay as the cell cools.}
+
+\subsection{Radial Displacement}
+\fig{fig_radial_displacement}{0.85}{Radial displacement vs. time at the same three evaluation points. Peak outward displacement is on the order of $4\times10^{-6}$~m ($\approx4~\mu$m), following the same time profile as temperature and stress.}
+
+\subsection{Peak Stress Summary}
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}p{5.2cm}p{2.6cm}p{3.2cm}p{2cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Peak von Mises Stress} & \textbf{Approx. Material Strength} & \textbf{Margin} \\
+\midrule
+Active battery material (jelly roll) & $\sim$0.32~MPa & N/A (not evaluated) & Low stress \\
+Mandrel (polypropylene) & $\sim$3.6~MPa & $\sim$32.5~MPa (tensile) & $\sim$9$\times$ \\
+Battery can (AISI 4340 steel) & $\sim$30~MPa & $\sim$400+~MPa (yield) & $\sim$13$\times$+ \\
+\bottomrule
+\end{tabular}
+\caption{Peak von Mises stress at clean, mesh-converged mid-height evaluation points versus approximate material strength.}
+\end{table}
+
+All three components remain well below their respective material strength limits at the evaluated peak, indicating no predicted structural failure under this simulated cycling profile. The battery can carries the highest stress, which is physically expected since it is the outermost, most constrained layer and must react the combined thermal expansion of both the mandrel and the jelly roll pushing outward against it. Peak radial displacement of a few microns is small relative to the cell's overall dimensions but may still be relevant for tightly packed cell arrangements over repeated cycling.
+
+\section{Discussion and Limitations}
+\begin{itemize}
+\item Jelly-roll material properties were treated as isotropic for simplicity; real jelly rolls are anisotropic (stiffer hoop/axial than radial), which could shift the stress distribution and magnitude within that domain.
+\item The thermal expansion coefficient used for the jelly roll ($20$--$40\times10^{-6}$~1/K) is an estimated placeholder, not a measured value for this specific cell chemistry --- results involving that domain should be treated as first-pass estimates.
+\item All domain interfaces are assumed perfectly bonded (no contact/slip); in reality some relative sliding between components may occur.
+\item A residual stress concentration remains at the top edge (visible in Figure~4) at the material-junction corner --- this is a known free-edge effect and, unlike the resolved bottom singularity, showed a smaller, more bounded elevation; it should still be interpreted with caution rather than read as a literal peak value.
+\end{itemize}
+
+\section{Recommendations for Further Work}
+\begin{itemize}
+\item Replace the isotropic jelly-roll approximation with orthotropic properties sourced from literature or cell-level testing, particularly for radial vs. hoop/axial stiffness.
+\item Obtain or measure an accurate CTE for the active battery material rather than using an estimated range.
+\item Extend the study to multiple C-rates and states of charge to identify worst-case thermal-stress conditions.
+\item Quantify cumulative displacement effects over many cycles, since repeated micro-scale expansion/contraction could contribute to fatigue or interface wear not captured in a single-cycle static analysis.
+\item If interface debonding or slip is a concern, replace the bonded Form Union assumption with contact pairs between domains.
+\end{itemize}
+
+\end{document}
