@@ -94,4 +94,4 @@ limits — no predicted structural failure under this simulated cycling profile.
   pairs between domains.
 
 ---
-*Summarized from `Battery_Thermal_Stress_Report.pdf`.*
+
