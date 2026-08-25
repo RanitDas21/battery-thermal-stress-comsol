@@ -96,7 +96,9 @@ limits — no predicted structural failure under this simulated cycling profile.
 ## Author
 
 Ranit Das
+
 M.Tech - Solid Mechanics and Design
+
 IIT Kanpur
 
 ---
