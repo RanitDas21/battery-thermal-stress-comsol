@@ -93,5 +93,11 @@ limits — no predicted structural failure under this simulated cycling profile.
 - If interface debonding/slip is a concern, replace the bonded Form Union with contact
   pairs between domains.
 
+## Author
+
+Ranit Das
+M.Tech - Solid Mechanics and Design
+IIT Kanpur
+
 ---
 
